@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Download,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -15,6 +16,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { clsx } from '@/components/ui'
+import { useInstallApp } from '@/lib/install'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -65,10 +67,33 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+function InstallButton() {
+  const { canInstall, iosHint, install } = useInstallApp()
+  if (canInstall) {
+    return (
+      <button
+        onClick={install}
+        className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2 text-sm font-semibold text-white shadow-md shadow-brand-600/25 hover:bg-brand-700"
+      >
+        <Download className="h-4 w-4" /> Install app
+      </button>
+    )
+  }
+  if (iosHint) {
+    return (
+      <div className="mb-2 rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-800">
+        To install on iPhone: tap <b>Share</b> → <b>Add to Home Screen</b>
+      </div>
+    )
+  }
+  return null
+}
+
 function UserBox() {
   const { profile, session, signOut } = useAuth()
   return (
     <div className="rounded-2xl border border-white/80 bg-white/70 p-3">
+      <InstallButton />
       <div className="truncate text-sm font-bold text-slate-800">{profile?.full_name ?? session?.user.email}</div>
       <div className="mb-2 text-xs capitalize text-slate-500">{profile?.role}</div>
       <button

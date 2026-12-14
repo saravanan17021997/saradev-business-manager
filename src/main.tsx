@@ -6,6 +6,9 @@ import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { ToastProvider } from './components/ui/toast'
 import './index.css'
+import { registerServiceWorker } from './lib/install'
+
+registerServiceWorker()
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 } },
