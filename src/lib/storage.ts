@@ -8,8 +8,12 @@ export const DOC_TYPES = [...IMAGE_TYPES, 'application/pdf']
 export const MAX_INPUT_BYTES = 15 * 1024 * 1024 // phone photos before compression
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024 // bucket limit
 
+const PHONE_PHOTO_EXT = /\.(jpe?g|png|webp|heic|heif)$/i
+
+/** Accepts normal photos plus phone camera formats (HEIC etc.) — they are converted before upload. */
 export function validateImage(file: File): string | null {
-  if (!IMAGE_TYPES.includes(file.type)) return `${file.name}: only JPG, PNG or WEBP photos are allowed`
+  const looksLikePhoto = file.type.startsWith('image/') || (!file.type && PHONE_PHOTO_EXT.test(file.name))
+  if (!looksLikePhoto) return `${file.name}: please choose a photo (JPG, PNG, WEBP or a phone camera photo)`
   if (file.size > MAX_INPUT_BYTES) return `${file.name}: photo is larger than 15 MB`
   return null
 }
@@ -24,7 +28,10 @@ export function validateDocument(file: File): string | null {
 /** Shrink a phone photo to max 1600px and convert to WEBP (keeps uploads small and fast). */
 export async function compressImage(file: File, maxSide = 1600, quality = 0.82): Promise<Blob> {
   const bitmap = await createImageBitmap(file).catch(() => null)
-  if (!bitmap) return file
+  if (!bitmap) {
+    if (IMAGE_TYPES.includes(file.type)) return file
+    throw new Error(`${file.name}: this photo format can't be opened on this device. Please choose a JPG or PNG photo.`)
+  }
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
   const w = Math.round(bitmap.width * scale)
   const h = Math.round(bitmap.height * scale)
@@ -35,9 +42,16 @@ export async function compressImage(file: File, maxSide = 1600, quality = 0.82):
   if (!ctx) return file
   ctx.drawImage(bitmap, 0, 0, w, h)
   bitmap.close()
-  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/webp', quality))
-  if (!blob) return file
-  return blob.size < file.size ? blob : file
+  let blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/webp', quality))
+  if (!blob || blob.type !== 'image/webp') {
+    blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', quality)) // older iPhones
+  }
+  if (!blob) {
+    if (IMAGE_TYPES.includes(file.type)) return file
+    throw new Error(`${file.name}: could not convert this photo. Please choose a JPG or PNG photo.`)
+  }
+  // keep the original only if it is already an allowed type and smaller
+  return IMAGE_TYPES.includes(file.type) && file.size <= blob.size ? file : blob
 }
 
 const uid = () => crypto.randomUUID()
@@ -46,6 +60,7 @@ const uid = () => crypto.randomUUID()
 export async function uploadProductImage(productId: string, file: File) {
   const blob = await compressImage(file)
   if (blob.size > MAX_UPLOAD_BYTES) throw new Error(`${file.name} is still larger than 5 MB after compression`)
+  if (!IMAGE_TYPES.includes(blob.type)) throw new Error(`${file.name}: please choose a JPG or PNG photo`)
   const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg'
   const path = `${productId}/${uid()}.${ext}`
   const { error } = await supabase.storage

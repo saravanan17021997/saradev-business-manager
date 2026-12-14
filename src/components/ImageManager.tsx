@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ImagePlus, RefreshCw, Star, Trash2, X } from 'lucide-react'
+import { Camera, ImagePlus, RefreshCw, Star, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, clsx } from '@/components/ui'
 import { useToast } from '@/components/ui/toast'
@@ -25,6 +25,7 @@ export function ImageManager({
   const qc = useQueryClient()
   const { data: saved = [] } = useProductImages(productId)
   const addRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
   const replaceRef = useRef<HTMLInputElement>(null)
   const [replacing, setReplacing] = useState<ProductImage | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -108,15 +109,26 @@ export function ImageManager({
           className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 bg-white/60 text-slate-500 transition hover:border-brand-400 hover:text-brand-600">
           <ImagePlus className="h-6 w-6" />
           <span className="text-xs font-semibold">Add photos</span>
+          <span className="text-[10px] text-slate-400">from gallery</span>
+        </button>
+
+        <button type="button" onClick={() => cameraRef.current?.click()}
+          className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 bg-white/60 text-slate-500 transition hover:border-brand-400 hover:text-brand-600">
+          <Camera className="h-6 w-6" />
+          <span className="text-xs font-semibold">Take photo</span>
+          <span className="text-[10px] text-slate-400">with camera</span>
         </button>
       </div>
       <p className="mt-2 text-xs text-slate-400">
-        JPG, PNG or WEBP · up to 10 photos · large phone photos are resized automatically. The first photo becomes the main photo.
+        JPG, PNG, WEBP or phone camera photos · up to 10 photos · large phone photos are resized automatically. The first photo becomes the main photo.
       </p>
 
-      <input ref={addRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
+      <input ref={addRef} type="file" accept="image/*" multiple hidden
         onChange={(e) => { onAdd(e.target.files); e.target.value = '' }} />
-      <input ref={replaceRef} type="file" accept="image/jpeg,image/png,image/webp" hidden
+      {/* capture opens the phone's back camera directly */}
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden
+        onChange={(e) => { onAdd(e.target.files); e.target.value = '' }} />
+      <input ref={replaceRef} type="file" accept="image/*" hidden
         onChange={(e) => {
           const f = e.target.files?.[0]
           e.target.value = ''
