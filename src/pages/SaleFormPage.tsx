@@ -58,7 +58,7 @@ export default function SaleFormPage() {
     lines.filter((l) => l.product_id).map((l) => ({
       quantity: num(l.quantity) ?? 0,
       unitPrice: num(l.unit_price) ?? 0,
-      unitCost: byId.get(l.product_id)?.unit_cost ?? null,
+      unitCost: (channel === 'offline' ? byId.get(l.product_id)?.unit_cost_offline : byId.get(l.product_id)?.unit_cost) ?? null,
     })),
     {
       discount: num(h.discount) ?? 0,
@@ -175,7 +175,7 @@ export default function SaleFormPage() {
                     {p && (
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                         <span>Available <b className={p.available_qty <= 0 ? 'text-rose-600' : 'text-slate-700'}>{qty(p.available_qty)}</b></span>
-                        <span>Unit cost <b className="text-slate-700">{p.unit_cost === null ? 'NLC missing' : money(p.unit_cost)}</b></span>
+                        <span>Unit cost ({channel === 'offline' ? 'offline' : 'online'}) <b className="text-slate-700">{p.unit_cost === null ? 'NLC missing' : money(channel === 'offline' ? p.unit_cost_offline : p.unit_cost)}</b></span>
                         {p.mrp !== null && <span>MRP <b className="text-slate-700">{money(p.mrp)}</b></span>}
                       </div>
                     )}
@@ -234,7 +234,7 @@ export default function SaleFormPage() {
                 <span className="text-xl font-extrabold"><ProfitText value={totals.netProfit}>{money(totals.netProfit)}</ProfitText></span>
               </div>
               <div className="text-right text-xs text-slate-500">Margin {pct(totals.marginPct)}</div>
-              <p className="pt-2 text-[11px] text-slate-400">Product cost uses each product's unit cost now (NLC + packing as per Settings) and is saved with the sale, so later NLC changes don't rewrite this order.</p>
+              <p className="pt-2 text-[11px] text-slate-400">Product cost uses each product's unit cost now (NLC + online or offline packing for this channel) and is saved with the sale, so later NLC changes don't rewrite this order.</p>
             </div>
           </Card>
         </div>

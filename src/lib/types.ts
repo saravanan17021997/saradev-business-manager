@@ -74,7 +74,8 @@ export interface Product {
   nlc_per_piece: number | null
   initial_qty: number
   additional_purchase_expenses: number
-  packing_cost_per_piece: number
+  packing_cost_per_piece: number // online (Meesho / Flipkart)
+  offline_packing_cost_per_piece: number
   mrp: number | null
   offline_price: number | null
   meesho_price: number | null
@@ -99,7 +100,9 @@ export interface Product {
 export interface ProductView extends Product {
   category_name: string | null
   supplier_name: string | null
-  unit_cost: number | null
+  unit_cost: number | null // online unit cost
+  unit_cost_offline: number | null
+  total_offline_packing_cost: number
   total_purchase_cost: number
   total_nlc: number | null
   total_packing_cost: number

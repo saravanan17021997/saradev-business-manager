@@ -53,9 +53,9 @@ export default function ProductDetailPage() {
 
   const shown = activeImg ?? p.primary_image_url
   const channels = [
-    { label: 'Offline', price: p.offline_price, exp: p.offline_expense_per_unit, profit: p.est_profit_offline, margin: p.margin_offline_pct },
-    { label: 'Meesho', price: p.meesho_price, exp: p.meesho_expense_per_unit, profit: p.est_profit_meesho, margin: p.margin_meesho_pct },
-    { label: 'Flipkart', price: p.flipkart_price, exp: p.flipkart_expense_per_unit, profit: p.est_profit_flipkart, margin: p.margin_flipkart_pct },
+    { label: 'Offline', price: p.offline_price, cost: p.unit_cost_offline, exp: p.offline_expense_per_unit, profit: p.est_profit_offline, margin: p.margin_offline_pct },
+    { label: 'Meesho', price: p.meesho_price, cost: p.unit_cost, exp: p.meesho_expense_per_unit, profit: p.est_profit_meesho, margin: p.margin_meesho_pct },
+    { label: 'Flipkart', price: p.flipkart_price, cost: p.unit_cost, exp: p.flipkart_expense_per_unit, profit: p.est_profit_flipkart, margin: p.margin_flipkart_pct },
   ]
   const activeSales = saleItems.filter((s) => !s.is_void)
   const realizedRevenue = activeSales.reduce((a, s) => a + s.line_revenue, 0)
@@ -111,6 +111,9 @@ export default function ProductDetailPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
         <Card className="p-4">
           <ProductThumb url={shown} className="aspect-square w-full" />
+          {images.length === 0 && (
+            <Button variant="subtle" className="mt-3 w-full" onClick={() => navigate(`/products/${p.id}/edit`)}>Add photos</Button>
+          )}
           {images.length > 1 && (
             <div className="mt-3 grid grid-cols-5 gap-2">
               {images.map((img) => (
@@ -144,19 +147,22 @@ export default function ProductDetailPage() {
           </div>
 
           <Card>
-            <CardHeader title="Cost per piece" subtitle="Unit cost = NLC + anything your NLC does not include (see Settings)" />
-            <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-5">
+            <CardHeader title="Cost per piece" subtitle="Unit cost = NLC + packing for that channel (+ anything else your NLC does not include, see Settings)" />
+            <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4">
               <Fig label="Purchase price" value={money(p.purchase_price)} />
               <Fig label="NLC" value={p.nlc_per_piece === null ? 'Not entered' : money(p.nlc_per_piece)} />
-              <Fig label="Packing" value={money(p.packing_cost_per_piece)} />
-              <Fig label="Unit cost" value={money(p.unit_cost)} strong />
               <Fig label="MRP" value={money(p.mrp)} />
+              <Fig label="Stock value at cost" value={money(p.stock_value_at_cost)} />
+              <Fig label="Online packing" value={money(p.packing_cost_per_piece)} />
+              <Fig label="Online unit cost" value={money(p.unit_cost)} strong />
+              <Fig label="Offline packing" value={money(p.offline_packing_cost_per_piece)} />
+              <Fig label="Offline unit cost" value={money(p.unit_cost_offline)} strong />
             </div>
             <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-5 sm:grid-cols-4">
               <Fig label="Total purchase cost" value={money(p.total_purchase_cost)} />
               <Fig label="Total NLC" value={money(p.total_nlc)} />
-              <Fig label="Total packing" value={money(p.total_packing_cost)} />
-              <Fig label="Stock value at cost" value={money(p.stock_value_at_cost)} />
+              <Fig label="Total online packing" value={money(p.total_packing_cost)} />
+              <Fig label="Total offline packing" value={money(p.total_offline_packing_cost)} />
             </div>
           </Card>
 
@@ -169,7 +175,7 @@ export default function ProductDetailPage() {
                   <tr key={c.label}>
                     <Td className="font-semibold">{c.label}</Td>
                     <Td className="text-right">{money(c.price)}</Td>
-                    <Td className="text-right">{money(p.unit_cost)}</Td>
+                    <Td className="text-right">{money(c.cost)}</Td>
                     <Td className="text-right">{money(c.exp)}</Td>
                     <Td className="text-right"><ProfitText value={c.profit}>{money(c.profit)}</ProfitText></Td>
                     <Td className="text-right">{pct(c.margin)}</Td>

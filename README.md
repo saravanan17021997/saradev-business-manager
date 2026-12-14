@@ -7,7 +7,13 @@ You enter products, photos, NLC, prices, purchases and orders by hand. The app w
 
 ---
 
+### Updating an existing install
+Run each new file in `supabase/migrations/` that you haven't run yet, in order, in Studio → SQL Editor (paste and Run).
+- `20261214000006_channel_packing.sql`: separate **online** (Meesho/Flipkart) and **offline** packing cost per piece. Existing products keep their packing as the online cost, and offline packing starts at ₹0. Old sales are not changed.
+
 ## 1. Set up on your self-hosted Supabase (InstaBox)
+
+> **Quickest way:** create your login (step 3 below), then paste **`supabase/install_all.sql`** into Studio → SQL Editor and click **Run** once. It checks for problems first, creates everything, makes `saravanan17021997@gmail.com` the owner and tells the API to serve the `saradev` schema — so steps 1, 2 and 4 are done for you. If anything is wrong it stops and changes nothing. (To use another owner email, change it in the three places it appears in that file.)
 
 SaraDev keeps **all its data in its own `saradev` schema**. Your other apps on the same Supabase (e.g. the AI Chat site) keep their tables, users, permissions and sign-up settings exactly as they are. **Do not turn off sign-ups** — your other app needs them. Logins from other apps get no access to SaraDev unless you add them.
 
@@ -98,7 +104,7 @@ No product records are created from the estimate automatically.
 
 ```bash
 npm test          # 23 unit tests: cost/profit maths and dashboard figures
-npm run test:db   # 80 database tests on a local Postgres (stock, returns, security, sharing with other apps)
+npm run test:db   # 85 database tests on a local Postgres (stock, returns, security, sharing with other apps)
                   #   needs PostgreSQL 15+; set PGHOST/PGPORT/PGUSER if not default
 npm run build     # type-check + production build
 ```

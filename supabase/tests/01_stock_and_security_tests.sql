@@ -93,7 +93,8 @@ select tests.eq((select available_qty from saradev.products where id = :'earring
 select tests.ok((select sku from saradev.products where id = :'earrings_id') = 'SDE-00001', 'SKU auto-generated');
 select tests.eq((select unit_cost from saradev.v_products where id = :'earrings_id'), 40, 'unit cost = NLC 32 + packing 8');
 select tests.eq((select est_profit_meesho from saradev.v_products where id = :'earrings_id'), 39, 'Meesho est profit = 149-40-70');
-select tests.eq((select est_profit_offline from saradev.v_products where id = :'earrings_id'), 80, 'offline est profit = 120-40');
+select tests.eq((select est_profit_offline from saradev.v_products where id = :'earrings_id'), 88, 'offline est profit = 120 - 32 (no offline packing set)');
+select tests.eq((select unit_cost_offline from saradev.v_products where id = :'earrings_id'), 32, 'offline unit cost = NLC + offline packing (0)');
 select tests.eq((select margin_meesho_pct from saradev.v_products where id = :'earrings_id'), 26.2, 'Meesho margin % = 39/149');
 select tests.eq((select est_total_profit from saradev.v_products where id = :'earrings_id'), 390, 'est total profit = 39 x 10');
 select tests.eq((select total_purchase_cost from saradev.v_products where id = :'earrings_id'), 300, 'total purchase cost = 10 x 30');
@@ -172,7 +173,12 @@ select tests.ok((select profit_state from saradev.v_sales where id = :'sale1') =
 -- offline sale then customer return (restocked)
 select saradev.create_sale('{"channel":"offline","discount":"10","order_status":"delivered"}'::jsonb,
   format('[{"product_id":"%s","quantity":"3","unit_price":"120"}]', :'earrings_id')::jsonb) as sale2 \gset
-select tests.eq((select net_profit from saradev.v_sales where id = :'sale2'), 230, 'offline: 360 - 10 discount - 120 cost');
+select tests.eq((select net_profit from saradev.v_sales where id = :'sale2'), 254, 'offline sale uses offline packing: 360 - 10 - 3x32');
+select tests.eq((select max(packing_snapshot) from saradev.sale_items where sale_id = :'sale2'), 0, 'offline sale saved offline packing');
+update saradev.products set offline_packing_cost_per_piece = 5 where id = :'earrings_id';
+select tests.eq((select unit_cost_offline from saradev.v_products where id = :'earrings_id'), 37, 'offline packing 5 -> offline unit cost 37');
+select tests.eq((select unit_cost from saradev.v_products where id = :'earrings_id'), 40, 'online unit cost unchanged (NLC 32 + online packing 8)');
+select tests.eq((select net_profit from saradev.v_sales where id = :'sale2'), 254, 'old offline sale keeps its saved cost');
 select tests.eq((select available_qty from saradev.products where id = :'earrings_id'), 9, 'stock after offline sale');
 
 -- Meesho RTO with shipping loss, goods restocked

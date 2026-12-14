@@ -157,7 +157,7 @@ export default function ProductsPage() {
               <tr>
                 <Th>Product</Th><Th>SKU</Th><Th className="text-right">Bought</Th><Th className="text-right">Sold</Th>
                 <Th className="text-right">Available</Th><Th className="text-right">Purchase</Th><Th className="text-right">NLC</Th>
-                <Th className="text-right">Packing</Th><Th className="text-right">Unit cost</Th><Th className="text-right">MRP</Th>
+                <Th className="text-right">Packing (online / offline)</Th><Th className="text-right">Unit cost (online)</Th><Th className="text-right">MRP</Th>
                 <Th className="text-right">Selling</Th><Th className="text-right">Profit/pc</Th><Th className="text-right">Margin</Th>
               </tr>
             </thead>
@@ -176,7 +176,7 @@ export default function ProductsPage() {
                   <Td className="text-right"><StockBadge p={p} /></Td>
                   <Td className="text-right">{money(p.purchase_price)}</Td>
                   <Td className="text-right">{p.nlc_per_piece === null ? <Badge tone="amber">missing</Badge> : money(p.nlc_per_piece)}</Td>
-                  <Td className="text-right">{money(p.packing_cost_per_piece)}</Td>
+                  <Td className="text-right">{money(p.packing_cost_per_piece)} / {money(p.offline_packing_cost_per_piece)}</Td>
                   <Td className="text-right font-semibold">{money(p.unit_cost)}</Td>
                   <Td className="text-right">{money(p.mrp)}</Td>
                   <Td className="text-right">{money(p.primary_price)}</Td>

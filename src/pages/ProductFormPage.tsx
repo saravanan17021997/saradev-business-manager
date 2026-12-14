@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Calculator, Save } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CreatableSelect } from '@/components/CreatableSelect'
 import { ImageManager } from '@/components/ImageManager'
 import {
@@ -50,7 +50,7 @@ const EMPTY: FormState = {
   name: '', sku: '', category_id: '', supplier_id: '', description: '', color: '', size: '',
   hsn_code: '', gst_rate_pct: '', purchase_date: '',
   initial_qty: '', purchase_price: '', nlc_per_piece: '', additional_purchase_expenses: '',
-  packing_cost_per_piece: '',
+  packing_cost_per_piece: '', offline_packing_cost_per_piece: '',
   mrp: '', offline_price: '', meesho_price: '', flipkart_price: '', target_margin_pct: '',
   offline_expense_per_unit: '', meesho_expense_per_unit: '', flipkart_expense_per_unit: '',
   min_stock_alert: '',
@@ -72,7 +72,9 @@ export default function ProductFormPage() {
   const isEdit = !!id
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const toast = useToast()
+  const [uploadError, setUploadError] = useState<string | null>((location.state as { uploadError?: string } | null)?.uploadError ?? null)
   const qc = useQueryClient()
 
   const { data: product, isLoading } = useProduct(id)
@@ -129,18 +131,18 @@ export default function ProductFormPage() {
   const qtyForEstimate = isEdit ? Math.max(product?.available_qty ?? 0, 0) : num(f.initial_qty) ?? 0
   const calc = useMemo(() => {
     const nlc = num(f.nlc_per_piece)
-    const breakdown = unitCostBreakdown(
-      {
-        nlc,
-        purchasePrice: num(f.purchase_price),
-        additionalTotal: num(f.additional_purchase_expenses),
-        initialQty: isEdit ? product?.initial_qty ?? 0 : num(f.initial_qty),
-        packing: num(f.packing_cost_per_piece),
-      },
-      nlcSettings,
-    )
+    const base = {
+      nlc,
+      purchasePrice: num(f.purchase_price),
+      additionalTotal: num(f.additional_purchase_expenses),
+      initialQty: isEdit ? product?.initial_qty ?? 0 : num(f.initial_qty),
+    }
+    const breakdown = unitCostBreakdown({ ...base, packing: num(f.packing_cost_per_piece) }, nlcSettings)
+    const breakdownOffline = unitCostBreakdown({ ...base, packing: num(f.offline_packing_cost_per_piece) }, nlcSettings)
     const cost = breakdown?.unitCost ?? null
+    const costOffline = breakdownOffline?.unitCost ?? null
     const totals = purchaseTotals(qtyForTotals, num(f.purchase_price), nlc, num(f.packing_cost_per_piece))
+    const totalOfflinePacking = round2(qtyForTotals * (num(f.offline_packing_cost_per_piece) ?? 0))
     const target = num(f.target_margin_pct)
     const channels = (
       [
@@ -149,17 +151,18 @@ export default function ProductFormPage() {
         ['Flipkart', 'flipkart_price', 'flipkart_expense_per_unit'],
       ] as const
     ).map(([label, priceKey, expKey]) => {
-      const est = channelEstimate(num(f[priceKey]), cost, num(f[expKey]))
+      const c = label === 'Offline' ? costOffline : cost
+      const est = channelEstimate(num(f[priceKey]), c, num(f[expKey]))
       return {
         label,
         price: num(f[priceKey]),
         expense: num(f[expKey]) ?? 0,
         est,
         total: est ? round2(est.profit * qtyForEstimate) : null,
-        suggested: priceForTargetMargin(cost, num(f[expKey]), target),
+        suggested: priceForTargetMargin(c, num(f[expKey]), target),
       }
     })
-    return { nlc, breakdown, cost, totals, channels }
+    return { nlc, breakdown, breakdownOffline, cost, costOffline, totals, totalOfflinePacking, channels }
   }, [f, nlcSettings, qtyForTotals, qtyForEstimate, isEdit, product?.initial_qty])
 
   const warnings: string[] = []
@@ -176,7 +179,7 @@ export default function ProductFormPage() {
   const validate = () => {
     const e: Record<string, string> = {}
     if (!f.name.trim()) e.name = 'Product name is required'
-    const nonNeg = ['initial_qty', 'purchase_price', 'nlc_per_piece', 'additional_purchase_expenses', 'packing_cost_per_piece',
+    const nonNeg = ['initial_qty', 'purchase_price', 'nlc_per_piece', 'additional_purchase_expenses', 'packing_cost_per_piece', 'offline_packing_cost_per_piece',
       'mrp', 'offline_price', 'meesho_price', 'flipkart_price', 'offline_expense_per_unit', 'meesho_expense_per_unit',
       'flipkart_expense_per_unit', 'min_stock_alert', 'gst_rate_pct']
     for (const k of nonNeg) {
@@ -213,9 +216,9 @@ export default function ProductFormPage() {
         const update: Record<string, unknown> = {}
         const editable = ['sku', 'name', 'category_id', 'supplier_id', 'description', 'color', 'size', 'hsn_code',
           'gst_rate_pct', 'purchase_date', 'purchase_price', 'nlc_per_piece', 'additional_purchase_expenses',
-          'packing_cost_per_piece', 'mrp', 'offline_price', 'meesho_price', 'flipkart_price', 'target_margin_pct',
+          'packing_cost_per_piece', 'offline_packing_cost_per_piece', 'mrp', 'offline_price', 'meesho_price', 'flipkart_price', 'target_margin_pct',
           'offline_expense_per_unit', 'meesho_expense_per_unit', 'flipkart_expense_per_unit', 'min_stock_alert']
-        const zeroIfEmpty = ['purchase_price', 'additional_purchase_expenses', 'packing_cost_per_piece',
+        const zeroIfEmpty = ['purchase_price', 'additional_purchase_expenses', 'packing_cost_per_piece', 'offline_packing_cost_per_piece',
           'offline_expense_per_unit', 'meesho_expense_per_unit', 'flipkart_expense_per_unit', 'min_stock_alert']
         for (const k of editable) update[k] = p[k] === null && zeroIfEmpty.includes(k) ? 0 : p[k]
         if (!update.sku) delete update.sku
@@ -229,15 +232,23 @@ export default function ProductFormPage() {
         })
       }
 
+      let photoError: string | null = null
       if (pendingImages.length > 0 && productId) {
         try {
           await addProductImages(productId, pendingImages)
+          setPendingImages([])
         } catch (err) {
-          toast.error(`Product saved, but a photo failed to upload: ${(err as Error).message}`)
+          photoError = `Product saved, but the photo did not upload: ${(err as Error).message}`
         }
       }
 
       await qc.invalidateQueries()
+      if (photoError) {
+        // stay on the edit page and keep the message visible
+        setUploadError(photoError)
+        if (!isEdit) navigate(`/products/${productId}/edit`, { replace: true, state: { uploadError: photoError } })
+        return
+      }
       toast.success(isEdit ? 'Product updated' : 'Product added')
       if (!isEdit && purchaseId) navigate(`/purchases/${purchaseId}`)
       else navigate(`/products/${productId}`)
@@ -283,6 +294,12 @@ export default function ProductFormPage() {
           <Card>
             <CardHeader title="Product photos" subtitle="Upload from your computer or phone camera" />
             <div className="p-5">
+              {uploadError && (
+                <Alert tone="error" className="mb-4">
+                  <b>Photo upload failed.</b> {uploadError}
+                  <div className="mt-1 text-xs">Add the photo again below and click Save. If it keeps failing, send this message to support.</div>
+                </Alert>
+              )}
               <ImageManager productId={id} pending={pendingImages} onPendingChange={setPendingImages} />
             </div>
           </Card>
@@ -353,11 +370,15 @@ export default function ProductFormPage() {
             </Field>
           </Section>
 
-          <Section title="Packing information">
-            <Field label="Packing cost per piece" error={errors.packing_cost_per_piece}>
+          <Section title="Packing information" subtitle="Online orders usually need a courier bag, tape and label; offline sales often need little or none">
+            <Field label="Online packing cost per piece (Meesho / Flipkart)" error={errors.packing_cost_per_piece}>
               <MoneyInput value={f.packing_cost_per_piece} onChange={set('packing_cost_per_piece')} />
             </Field>
-            <ReadOnlyValue label="Total packing cost" value={money(calc.totals.totalPacking)} />
+            <ReadOnlyValue label="Total online packing cost" value={money(calc.totals.totalPacking)} />
+            <Field label="Offline packing cost per piece (shop / direct)" error={errors.offline_packing_cost_per_piece}>
+              <MoneyInput value={f.offline_packing_cost_per_piece} onChange={set('offline_packing_cost_per_piece')} />
+            </Field>
+            <ReadOnlyValue label="Total offline packing cost" value={money(calc.totalOfflinePacking)} />
           </Section>
 
           <Section title="Pricing information" subtitle="Selling expense = your estimate per piece of shipping, fees and returns for that channel">
@@ -409,10 +430,14 @@ export default function ProductFormPage() {
                     <Row label="NLC per piece" value={money(calc.breakdown.nlc)} />
                     {calc.breakdown.addedPurchasePrice > 0 && <Row label="+ Purchase price (not in NLC)" value={money(calc.breakdown.addedPurchasePrice)} />}
                     {calc.breakdown.addedInwardPerPiece > 0 && <Row label="+ Extra expenses per piece" value={money(calc.breakdown.addedInwardPerPiece)} />}
-                    {calc.breakdown.addedPacking > 0 && <Row label="+ Packing per piece" value={money(calc.breakdown.addedPacking)} />}
+                    {calc.breakdown.addedPacking > 0 && <Row label="+ Online packing per piece" value={money(calc.breakdown.addedPacking)} />}
                     <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-                      <span className="font-bold text-slate-800">Unit cost</span>
+                      <span className="font-bold text-slate-800">Online unit cost</span>
                       <span className="text-lg font-extrabold text-slate-900">{money(calc.breakdown.unitCost)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-600">Offline unit cost <span className="font-normal text-slate-400">(offline packing {money(num(f.offline_packing_cost_per_piece) ?? 0)})</span></span>
+                      <span className="font-bold text-slate-800">{money(calc.costOffline)}</span>
                     </div>
                     <p className="text-[11px] text-slate-400">
                       Based on Settings: NLC {nlcSettings.nlc_includes_purchase_price ? 'includes' : 'excludes'} purchase price,
